@@ -1,18 +1,20 @@
 //! The ggml_rs crate contains Lake's Rust bindings for ggml.
 //!
 //! It loads the weights for a range of partition units (the embedding, transformer layers and output
-//! head, numbered as in SRS S.9) from a GGUF file ([`Model::load`]), reading only those units'
-//! weights. Activations go in and out as [`Tensor`]s, the type Tensor I/O sends between nodes.
-//! ggml's own tensors and pointers never leave this crate.
+//! head, numbered as in SRS S.9) from a GGUF file ([`Model::load`]) and runs them on a batch of
+//! tokens ([`Model::forward`]), keeping each request's attention history
+//! in a [`KvCache`]. Activations go in and out as [`Tensor`]s, the type Tensor I/O sends between
+//! nodes. ggml's own tensors and pointers never leave this crate.
 
 mod backend;
 mod ffi;
 mod gguf;
+mod graph;
 mod model;
 
 use anyhow::{Result, ensure};
 
-pub use crate::model::{Hparams, Model};
+pub use crate::model::{Hparams, KvCache, Model};
 
 /// ggml type number for 32-bit floats (hidden states, logits).
 pub const DTYPE_F32: u32 = ffi::GGML_TYPE_F32;
@@ -123,13 +125,6 @@ impl Tensor {
     }
 
     /// Copy a finished ggml tensor's data and shape out of ggml.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "used by Model::forward and KvCache, which come in the next PR"
-        )
-    )]
     pub(crate) fn from_ggml(t: *const ffi::ggml_tensor) -> Self {
         // SAFETY: callers pass a live tensor whose backend memory has been allocated (a graph
         // output after compute, or a tensor in an allocated buffer). We read exactly
@@ -160,13 +155,6 @@ fn contiguous_nb(elem_size: u64, ne: [i64; 4]) -> [u64; 4] {
 
 /// Copy a received Tensor's bytes into a ggml tensor (e.g. a graph input) before running the
 /// layers. The type and shape must match exactly.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "used by Model::forward and KvCache, which come in the next PR"
-    )
-)]
 pub(crate) fn write_into(dst: *mut ffi::ggml_tensor, src: &Tensor) -> Result<()> {
     // SAFETY: callers pass a live tensor whose backend memory has been allocated.
     let (ne, dtype, size) = unsafe { ((*dst).ne, (*dst).type_, ffi::ggml_nbytes(dst)) };

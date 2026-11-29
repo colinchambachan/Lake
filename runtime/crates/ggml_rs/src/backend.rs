@@ -107,10 +107,6 @@ impl Buffer {
     }
 
     /// Fill the whole buffer with `value`.
-    #[expect(
-        dead_code,
-        reason = "used by Model::forward and KvCache, which come in the next PR"
-    )]
     pub(crate) fn clear(&self, value: u8) {
         // SAFETY: raw is a live buffer owned by self.
         unsafe { ffi::ggml_backend_buffer_clear(self.raw.as_ptr(), value) };
@@ -121,5 +117,40 @@ impl Drop for Buffer {
     fn drop(&mut self) {
         // SAFETY: raw came from ggml_backend_alloc_ctx_tensors and is freed only here, once.
         unsafe { ffi::ggml_backend_buffer_free(self.raw.as_ptr()) };
+    }
+}
+
+/// Allocates memory for the intermediate tensors of a compute graph.
+pub(crate) struct GraphAllocator {
+    raw: NonNull<ffi::ggml_gallocr>,
+}
+
+impl GraphAllocator {
+    /// An allocator that places graph tensors in `backend`'s default memory.
+    pub(crate) fn new(backend: &Backend) -> Result<Self> {
+        // SAFETY: backend is live; the buffer type it returns lives as long as the backend.
+        let raw = unsafe {
+            ffi::ggml_gallocr_new(ffi::ggml_backend_get_default_buffer_type(backend.as_ptr()))
+        };
+        let Some(raw) = NonNull::new(raw) else {
+            bail!("ggml could not create a graph allocator");
+        };
+        Ok(Self { raw })
+    }
+
+    /// Give every tensor in `graph` a place in memory.
+    pub(crate) fn alloc_graph(&self, graph: *mut ffi::ggml_cgraph) -> Result<()> {
+        // SAFETY: raw is live and graph is a graph built in a context the caller still holds.
+        if !unsafe { ffi::ggml_gallocr_alloc_graph(self.raw.as_ptr(), graph) } {
+            bail!("ggml could not allocate memory for the compute graph");
+        }
+        Ok(())
+    }
+}
+
+impl Drop for GraphAllocator {
+    fn drop(&mut self) {
+        // SAFETY: raw came from ggml_gallocr_new and is freed only here, once.
+        unsafe { ffi::ggml_gallocr_free(self.raw.as_ptr()) };
     }
 }
