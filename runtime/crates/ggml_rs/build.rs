@@ -39,7 +39,11 @@ fn main() {
             // ggml-cpu calls Apple's Accelerate (vDSP) for some vector math.
             println!("cargo:rustc-link-lib=framework=Accelerate");
         }
-        "windows" => {}
+        "windows" => {
+            // ggml-cpu reads the CPU's name from the registry (RegOpenKeyEx and friends), which
+            // lives in advapi32. MSVC links it by default for C++ projects; Rust's linker doesn't.
+            println!("cargo:rustc-link-lib=advapi32");
+        }
         _ => println!("cargo:rustc-link-lib=stdc++"),
     }
 
