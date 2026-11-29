@@ -18,9 +18,8 @@ Management sections). By contributing, you agree to follow the
 
 Lake requires Python >= 3.15, and rustc >= 1.90, but uv and Rustup should handle this for you.
 
-After installing all of the above, fetch the submodules (ggml is vendored as one) and set up Rust:
+After installing all of the above, set up Rust:
 ```sh
-git submodule update --init
 rustup update
 rustup component add clippy
 rustup component add rustfmt
@@ -28,6 +27,10 @@ rustup component add rustfmt
 
 ## Building, Running, Testing, Linting, and Formatting
 The `just` command makes building, testing, linting, and formatting very simple.
+
+ggml is vendored as a git submodule (`runtime/crates/ggml_rs/vendor/ggml`). The runtime `just`
+targets fetch it automatically; if you run `cargo` directly, run
+`git submodule update --init runtime/crates/ggml_rs/vendor/ggml` once first.
 
 ### Building
 ```sh

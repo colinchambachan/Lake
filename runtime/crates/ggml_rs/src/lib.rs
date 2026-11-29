@@ -17,9 +17,24 @@ use anyhow::{Result, ensure};
 pub use crate::model::{Hparams, KvCache, Model};
 
 /// ggml type number for 32-bit floats (hidden states, logits).
-pub const DTYPE_F32: u32 = ffi::GGML_TYPE_F32;
+pub const DTYPE_F32: u32 = to_dtype(ffi::GGML_TYPE_F32);
 /// ggml type number for 32-bit signed integers (token IDs).
-pub const DTYPE_I32: u32 = ffi::GGML_TYPE_I32;
+pub const DTYPE_I32: u32 = to_dtype(ffi::GGML_TYPE_I32);
+
+// `Tensor::dtype` is a `u32`, but bindgen gives ggml's `enum ggml_type` the C compiler's enum type:
+// unsigned (`u32`) with clang and gcc, signed (`i32`) with MSVC on Windows. These two functions are
+// the only places that convert between them. The cast does nothing on macOS and Linux, which
+// clippy would flag, hence the `allow`. ggml's type numbers are small and non-negative, so the
+// conversion never changes a value.
+
+/// A ggml tensor type as `Tensor::dtype` stores it.
+#[allow(
+    clippy::unnecessary_cast,
+    reason = "only a no-op on macOS/Linux; i32 -> u32 on Windows"
+)]
+const fn to_dtype(t: ffi::ggml_type) -> u32 {
+    t as u32
+}
 
 /// Hello world placeholder.
 pub fn hello() {
@@ -138,7 +153,7 @@ impl Tensor {
                 data,
                 ne: t.ne,
                 nb: t.nb.map(|n| n as u64),
-                dtype: t.type_,
+                dtype: to_dtype(t.type_),
             }
         }
     }
@@ -159,7 +174,7 @@ pub(crate) fn write_into(dst: *mut ffi::ggml_tensor, src: &Tensor) -> Result<()>
     // SAFETY: callers pass a live tensor whose backend memory has been allocated.
     let (ne, dtype, size) = unsafe { ((*dst).ne, (*dst).type_, ffi::ggml_nbytes(dst)) };
     ensure!(
-        dtype == src.dtype && ne == src.ne,
+        to_dtype(dtype) == src.dtype && ne == src.ne,
         "tensor mismatch: ggml expects dtype {dtype} shape {ne:?}, got dtype {} shape {:?}",
         src.dtype,
         src.ne

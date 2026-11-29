@@ -8,7 +8,8 @@ fn main() {
     let ggml_src = PathBuf::from("vendor/ggml");
     assert!(
         ggml_src.join("CMakeLists.txt").exists(),
-        "vendor/ggml is empty: run `git submodule update --init --recursive`"
+        "vendor/ggml is empty: run `just build` from the repo root (it fetches the submodule), or \
+         `git submodule update --init runtime/crates/ggml_rs/vendor/ggml`"
     );
 
     // Build ggml as static libraries with only the CPU backend. Metal and BLAS stay off until the

@@ -8,7 +8,7 @@ use anyhow::{Result, bail, ensure};
 
 use crate::backend::{Context, GraphAllocator};
 use crate::model::{KvCache, LayerWeights, Model};
-use crate::{Tensor, ffi, write_into};
+use crate::{DTYPE_F32, DTYPE_I32, Tensor, ffi, write_into};
 
 /// Most nodes a graph may have. One layer is about 40 nodes, so this covers ~200 layers.
 const GRAPH_SIZE: usize = 8192;
@@ -31,13 +31,13 @@ impl Model {
         );
         let n_tokens = if self.is_first() {
             ensure!(
-                input.dtype == ffi::GGML_TYPE_I32 && input.ne[1..] == [1, 1, 1],
+                input.dtype == DTYPE_I32 && input.ne[1..] == [1, 1, 1],
                 "the first node expects i32 token IDs of shape [n_tokens, 1, 1, 1]"
             );
             input.ne[0]
         } else {
             ensure!(
-                input.dtype == ffi::GGML_TYPE_F32
+                input.dtype == DTYPE_F32
                     && input.ne[0] == i64::from(hp.n_embd)
                     && input.ne[2..] == [1, 1],
                 "expected an f32 hidden state of shape [{}, n_tokens, 1, 1]",

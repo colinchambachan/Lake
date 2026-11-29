@@ -36,8 +36,7 @@ If you're a developer, see CONTRIBUTING.md instead for developer install instruc
 | Clang/libclang (generates the ggml bindings) | macOS: `xcode-select --install`. Linux: your distro's `clang` and `libclang-dev` packages |
 
 ### Building
-Clone this repo with its submodules (`git clone --recurse-submodules`, or run
-`git submodule update --init` in an existing clone), then in the repo root:
+Clone this repo, then in the repo root (`just` fetches the ggml submodule the first time):
 ```sh
 just build   # Produces output binaries.
 just run     # Produces output binaries, and runs them.
