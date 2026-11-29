@@ -22,6 +22,11 @@ fn main() {
         .define("GGML_METAL", "OFF")
         .define("GGML_BLAS", "OFF")
         .define("GGML_OPENMP", "OFF")
+        // A release build of ggml. The cmake crate replaces CMake's per-configuration flags on
+        // Windows (MSVC), which drops NDEBUG and leaves ggml's debug checks and logging on. Setting
+        // it explicitly makes every platform match; on macOS and Linux it's already set.
+        .cflag("-DNDEBUG")
+        .cxxflag("-DNDEBUG")
         .profile("Release")
         .build();
 
